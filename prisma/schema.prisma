@@ -1,0 +1,317 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model attendance {
+  id              BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  staff_id        BigInt            @db.UnsignedBigInt
+  attendance_date DateTime          @db.Date
+  check_in        DateTime?         @db.DateTime(0)
+  check_out       DateTime?         @db.DateTime(0)
+  status          attendance_status
+  remarks         String?           @db.Text
+  created_at      DateTime          @default(now()) @db.DateTime(0)
+  updated_at      DateTime          @default(now()) @db.DateTime(0)
+  staff           staff             @relation(fields: [staff_id], references: [id], map: "fk_attendance_staff")
+
+  @@unique([staff_id, attendance_date], map: "uq_attendance_staff_date")
+  @@index([attendance_date], map: "idx_attendance_date")
+  @@index([status], map: "idx_attendance_status")
+}
+
+model audit_logs {
+  id          BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id     BigInt?           @db.UnsignedBigInt
+  action      String            @db.VarChar(100)
+  module      String            @db.VarChar(50)
+  target_type String?           @db.VarChar(50)
+  target_id   String?           @db.VarChar(100)
+  ip_address  String?           @db.VarChar(45)
+  user_agent  String?           @db.Text
+  result      audit_logs_result @default(SUCCESS)
+  metadata    Json?
+  created_at  DateTime          @default(now()) @db.DateTime(0)
+  users       users?            @relation(fields: [user_id], references: [id], map: "fk_audit_user")
+
+  @@index([action], map: "idx_audit_action")
+  @@index([created_at], map: "idx_audit_created")
+  @@index([ip_address], map: "idx_audit_ip")
+  @@index([module], map: "idx_audit_module")
+  @@index([user_id], map: "idx_audit_user")
+}
+
+model departments {
+  id                                     BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  department_code                        String             @unique(map: "department_code") @db.VarChar(20)
+  name                                   String             @unique(map: "name") @db.VarChar(100)
+  description                            String?            @db.Text
+  manager_id                             BigInt?            @db.UnsignedBigInt
+  status                                 departments_status @default(ACTIVE)
+  created_at                             DateTime           @default(now()) @db.DateTime(0)
+  updated_at                             DateTime           @default(now()) @db.DateTime(0)
+  staff_departments_manager_idTostaff    staff?             @relation("departments_manager_idTostaff", fields: [manager_id], references: [id], map: "fk_departments_manager")
+  positions                              positions[]
+  staff_staff_department_idTodepartments staff[]            @relation("staff_department_idTodepartments")
+
+  @@index([manager_id], map: "fk_departments_manager")
+  @@index([status], map: "idx_departments_status")
+}
+
+model documents {
+  id            BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  staff_id      BigInt   @db.UnsignedBigInt
+  document_type String   @db.VarChar(50)
+  file_name     String   @db.VarChar(255)
+  file_path     String   @db.VarChar(500)
+  mime_type     String?  @db.VarChar(100)
+  file_size     BigInt?  @db.UnsignedBigInt
+  uploaded_by   BigInt?  @db.UnsignedBigInt
+  uploaded_at   DateTime @default(now()) @db.DateTime(0)
+  staff         staff    @relation(fields: [staff_id], references: [id], onDelete: Cascade, map: "fk_documents_staff")
+  users         users?   @relation(fields: [uploaded_by], references: [id], map: "fk_documents_uploader")
+
+  @@index([staff_id], map: "idx_documents_staff")
+  @@index([uploaded_by], map: "idx_documents_uploader")
+}
+
+model emergency_contacts {
+  id           BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  staff_id     BigInt   @db.UnsignedBigInt
+  name         String   @db.VarChar(150)
+  relationship String   @db.VarChar(50)
+  phone        String   @db.VarChar(30)
+  email        String?  @db.VarChar(150)
+  address      String?  @db.Text
+  is_primary   Boolean  @default(false)
+  created_at   DateTime @default(now()) @db.DateTime(0)
+  updated_at   DateTime @default(now()) @db.DateTime(0)
+  staff        staff    @relation(fields: [staff_id], references: [id], onDelete: Cascade, map: "fk_emergency_staff")
+
+  @@index([staff_id], map: "idx_emergency_staff")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model leave_requests {
+  id               BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  request_number   String                @unique(map: "request_number") @db.VarChar(30)
+  staff_id         BigInt                @db.UnsignedBigInt
+  leave_type_id    BigInt                @db.UnsignedBigInt
+  start_date       DateTime              @db.Date
+  end_date         DateTime              @db.Date
+  number_of_days   Decimal               @db.Decimal(5, 2)
+  reason           String?               @db.Text
+  status           leave_requests_status @default(PENDING)
+  approved_by      BigInt?               @db.UnsignedBigInt
+  approved_at      DateTime?             @db.DateTime(0)
+  rejection_reason String?               @db.Text
+  created_at       DateTime              @default(now()) @db.DateTime(0)
+  updated_at       DateTime              @default(now()) @db.DateTime(0)
+  users            users?                @relation(fields: [approved_by], references: [id], map: "fk_leave_approver")
+  staff            staff                 @relation(fields: [staff_id], references: [id], map: "fk_leave_staff")
+  leave_types      leave_types           @relation(fields: [leave_type_id], references: [id], map: "fk_leave_type")
+
+  @@index([approved_by], map: "fk_leave_approver")
+  @@index([end_date], map: "idx_leave_end_date")
+  @@index([staff_id], map: "idx_leave_staff")
+  @@index([start_date], map: "idx_leave_start_date")
+  @@index([status], map: "idx_leave_status")
+  @@index([leave_type_id], map: "idx_leave_type")
+}
+
+model leave_types {
+  id             BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  name           String             @unique(map: "name") @db.VarChar(100)
+  description    String?            @db.Text
+  default_days   Decimal            @default(0.00) @db.Decimal(5, 2)
+  status         leave_types_status @default(ACTIVE)
+  created_at     DateTime           @default(now()) @db.DateTime(0)
+  updated_at     DateTime           @default(now()) @db.DateTime(0)
+  leave_requests leave_requests[]
+}
+
+model permissions {
+  id               BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  name             String             @unique(map: "name") @db.VarChar(100)
+  description      String?            @db.VarChar(255)
+  module           String             @db.VarChar(50)
+  created_at       DateTime           @default(now()) @db.DateTime(0)
+  updated_at       DateTime           @default(now()) @db.DateTime(0)
+  role_permissions role_permissions[]
+
+  @@index([module], map: "idx_permissions_module")
+}
+
+model positions {
+  id            BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  title         String           @db.VarChar(100)
+  description   String?          @db.Text
+  department_id BigInt           @db.UnsignedBigInt
+  status        positions_status @default(ACTIVE)
+  created_at    DateTime         @default(now()) @db.DateTime(0)
+  updated_at    DateTime         @default(now()) @db.DateTime(0)
+  departments   departments      @relation(fields: [department_id], references: [id], map: "fk_positions_department")
+  staff         staff[]
+
+  @@index([department_id], map: "idx_positions_department")
+  @@index([status], map: "idx_positions_status")
+}
+
+model role_permissions {
+  role_id       BigInt      @db.UnsignedBigInt
+  permission_id BigInt      @db.UnsignedBigInt
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, map: "fk_role_permissions_permission")
+  roles         roles       @relation(fields: [role_id], references: [id], onDelete: Cascade, map: "fk_role_permissions_role")
+
+  @@id([role_id, permission_id])
+  @@index([permission_id], map: "fk_role_permissions_permission")
+}
+
+model roles {
+  id               BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  name             String             @unique(map: "name") @db.VarChar(50)
+  description      String?            @db.VarChar(255)
+  created_at       DateTime           @default(now()) @db.DateTime(0)
+  updated_at       DateTime           @default(now()) @db.DateTime(0)
+  role_permissions role_permissions[]
+  users            users[]
+}
+
+model staff {
+  id                                           BigInt                @id @default(autoincrement()) @db.UnsignedBigInt
+  employee_id                                  String                @unique(map: "employee_id") @db.VarChar(30)
+  first_name                                   String                @db.VarChar(100)
+  last_name                                    String                @db.VarChar(100)
+  gender                                       staff_gender?
+  date_of_birth                                DateTime?             @db.Date
+  phone                                        String?               @db.VarChar(30)
+  email                                        String?               @unique(map: "email") @db.VarChar(150)
+  address                                      String?               @db.Text
+  department_id                                BigInt                @db.UnsignedBigInt
+  position_id                                  BigInt                @db.UnsignedBigInt
+  hire_date                                    DateTime              @db.Date
+  employment_type                              staff_employment_type @default(FULL_TIME)
+  manager_id                                   BigInt?               @db.UnsignedBigInt
+  status                                       staff_status          @default(ACTIVE)
+  profile_photo                                String?               @db.VarChar(255)
+  created_at                                   DateTime              @default(now()) @db.DateTime(0)
+  updated_at                                   DateTime              @default(now()) @db.DateTime(0)
+  attendance                                   attendance[]
+  departments_departments_manager_idTostaff    departments[]         @relation("departments_manager_idTostaff")
+  documents                                    documents[]
+  emergency_contacts                           emergency_contacts[]
+  leave_requests                               leave_requests[]
+  departments_staff_department_idTodepartments departments           @relation("staff_department_idTodepartments", fields: [department_id], references: [id], map: "fk_staff_department")
+  staff                                        staff?                @relation("staffTostaff", fields: [manager_id], references: [id], map: "fk_staff_manager")
+  other_staff                                  staff[]               @relation("staffTostaff")
+  positions                                    positions             @relation(fields: [position_id], references: [id], map: "fk_staff_position")
+  users                                        users[]
+
+  @@index([department_id], map: "idx_staff_department")
+  @@index([hire_date], map: "idx_staff_hire_date")
+  @@index([manager_id], map: "idx_staff_manager")
+  @@index([position_id], map: "idx_staff_position")
+  @@index([status], map: "idx_staff_status")
+}
+
+model system_settings {
+  id            BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  setting_key   String   @unique(map: "setting_key") @db.VarChar(100)
+  setting_value String?  @db.Text
+  description   String?  @db.VarChar(255)
+  updated_by    BigInt?  @db.UnsignedBigInt
+  created_at    DateTime @default(now()) @db.DateTime(0)
+  updated_at    DateTime @default(now()) @db.DateTime(0)
+  users         users?   @relation(fields: [updated_by], references: [id], map: "fk_settings_user")
+
+  @@index([updated_by], map: "fk_settings_user")
+}
+
+model users {
+  id                  BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  staff_id            BigInt?           @db.UnsignedBigInt
+  role_id             BigInt            @db.UnsignedBigInt
+  username            String            @unique(map: "username") @db.VarChar(50)
+  email               String            @unique(map: "email") @db.VarChar(150)
+  password_hash       String            @db.VarChar(255)
+  status              users_status      @default(ACTIVE)
+  last_login_at       DateTime?         @db.DateTime(0)
+  password_changed_at DateTime?         @db.DateTime(0)
+  created_at          DateTime          @default(now()) @db.DateTime(0)
+  updated_at          DateTime          @default(now()) @db.DateTime(0)
+  audit_logs          audit_logs[]
+  documents           documents[]
+  leave_requests      leave_requests[]
+  system_settings     system_settings[]
+  roles               roles             @relation(fields: [role_id], references: [id], map: "fk_users_role")
+  staff               staff?            @relation(fields: [staff_id], references: [id], map: "fk_users_staff")
+
+  @@index([role_id], map: "idx_users_role")
+  @@index([staff_id], map: "idx_users_staff")
+  @@index([status], map: "idx_users_status")
+}
+
+enum leave_types_status {
+  ACTIVE
+  INACTIVE
+}
+
+enum positions_status {
+  ACTIVE
+  INACTIVE
+}
+
+enum staff_gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum attendance_status {
+  PRESENT
+  LATE
+  ABSENT
+  LEAVE
+}
+
+enum departments_status {
+  ACTIVE
+  INACTIVE
+}
+
+enum users_status {
+  ACTIVE
+  DISABLED
+  LOCKED
+}
+
+enum audit_logs_result {
+  SUCCESS
+  FAILURE
+}
+
+enum leave_requests_status {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum staff_employment_type {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERN
+  TEMPORARY
+}
+
+enum staff_status {
+  ACTIVE
+  ON_LEAVE
+  INACTIVE
+}
